@@ -94,18 +94,40 @@ Set `RESEND_API_KEY` and `EMAIL_FROM` to send check-in reminders and weekly dige
 
 ## Tests
 
+| Command | What it runs | Needs |
+|---|---|---|
+| `npm test` | 157 unit and component tests (Vitest + React Testing Library) | nothing |
+| `npm run test:db` | Schema, triggers and row-level security on plain Postgres | `psql`; set `PGHOST`, `PGPORT`, `PGUSER` |
+| `npm run test:e2e` | Browser tests (Playwright): 32 public-page tests, plus 39 signed-in tests when a Supabase stack is configured | Chromium (`npx playwright install chromium`) |
+| `npm run typecheck && npm run lint` | Types for the app, tests and browser tests; lint | nothing |
+
+**Unit tests (`tests/unit`)** cover:
+- Encryption: round-trips, binding to member/tracker/period, tampering and key checks.
+- Tracker periods, period keys and every summary card.
+- Spam screening, insights and the appointment summary, and plan/price mapping.
+- Every server action (consent and paywall checks, value ranges, ciphertext-only storage, streaks, posting, holding sales posts, reactions, follows, blocks, messages, settings, onboarding, deletion).
+- The data export, the Stripe webhook and the scheduled jobs.
+
+**Component tests (`tests/components`)** render every tracker screen, plus:
+- Autosave timing, flare summaries, food totals, mood-chart limits and the rating history.
+- The post composer, summary sharing, post cards and small widgets.
+
+**Browser tests (`e2e`)**:
+- `e2e/public` runs without a backend: the landing page, sign-in, link safety, signed-out redirects, the cron and webhook guards, security headers, accessibility (axe) and phone layouts.
+- `e2e/app` signs in through the real email-link route and covers onboarding and consent, every tracker, encryption at rest, insights, audiences and follows, reactions and notifications, groups, search, blocking, live messages, sharing consent, moderation, meetups, profile and comfort settings, export, deletion and accessibility.
+
+To run the signed-in browser tests locally (needs Docker):
+
 ```bash
-npm test          # encryption, tracker periods, spam screening
-npm run test:db   # schema + row-level security on a local Postgres (needs psql; set PGHOST/PGPORT/PGUSER)
-npm run typecheck && npm run lint
+npx supabase start
+eval "$(npx supabase status -o env)"
+export NEXT_PUBLIC_SUPABASE_URL=$API_URL \
+       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${PUBLISHABLE_KEY:-$ANON_KEY} \
+       SUPABASE_SECRET_KEY=${SECRET_KEY:-$SERVICE_ROLE_KEY}
+npm run test:e2e
 ```
 
-The RLS tests check, among other things:
-- Members can't read or write anyone else's health logs, and neither can moderators.
-- Followers-only and private posts stay hidden.
-- Members can't post in groups they haven't joined, or promote themselves.
-- Message settings and blocks are enforced.
-- Hidden posts disappear from feeds, and signed-out visitors can read nothing.
+GitHub Actions (`.github/workflows/ci.yml`) runs everything on every push: lint, types and unit tests; the database tests against Postgres 16; and all browser tests against a local Supabase stack.
 
 ## Before launch
 

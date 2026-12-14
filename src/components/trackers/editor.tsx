@@ -112,14 +112,14 @@ export function Check({ p, label }: { p: string; label: string }) {
 }
 export function Multi({ p, options }: { p: string; options: string[] }) {
   const { get, update } = useEditor();
-  const cur: string[] = get(p) ?? [];
+  const cur: string[] = Array.isArray(get(p)) ? get(p) : [];
   return (
     <div className="chips">
       {options.map((o) => {
         const on = cur.includes(o);
         return (
           <button type="button" key={o} className={`chip${on ? " on" : ""}`} aria-pressed={on}
-            onClick={() => update((r) => { const a: string[] = getP(r, p) ?? []; const i = a.indexOf(o); if (i < 0) a.push(o); else a.splice(i, 1); setP(r, p, a); })}>
+            onClick={() => update((r) => { const a: string[] = Array.isArray(getP(r, p)) ? getP(r, p) : []; const i = a.indexOf(o); if (i < 0) a.push(o); else a.splice(i, 1); setP(r, p, a); })}>
             {o}
           </button>
         );
@@ -129,7 +129,8 @@ export function Multi({ p, options }: { p: string; options: string[] }) {
 }
 export function List({ p, ph = "" }: { p: string; ph?: string }) {
   const { get, update } = useEditor();
-  const a: string[] = get(p) ?? [];
+  const raw = get(p);
+  const a: string[] = Array.isArray(raw) ? raw : [];
   return (
     <div className="list">
       {a.map((_, i) => (
@@ -138,14 +139,15 @@ export function List({ p, ph = "" }: { p: string; ph?: string }) {
           <button type="button" className="x" aria-label="Remove" onClick={() => update((r) => getP(r, p).splice(i, 1))}>×</button>
         </div>
       ))}
-      <button type="button" className="btn ghost sm" onClick={() => update((r) => { if (!getP(r, p)) setP(r, p, []); getP(r, p).push(""); })}>+ Add</button>
+      <button type="button" className="btn ghost sm" onClick={() => update((r) => { if (!Array.isArray(getP(r, p))) setP(r, p, []); getP(r, p).push(""); })}>+ Add</button>
     </div>
   );
 }
 type Col = [key: string, label: string, kind?: "n" | "d" | "t"];
 export function Rows({ p, cols, add = "Add row" }: { p: string; cols: Col[]; add?: string }) {
   const { get, update } = useEditor();
-  const a: Rec[] = get(p) ?? [];
+  const raw = get(p);
+  const a: Rec[] = Array.isArray(raw) ? raw : [];
   return (
     <>
       <table className="grid stack">
@@ -164,7 +166,7 @@ export function Rows({ p, cols, add = "Add row" }: { p: string; cols: Col[]; add
         </tbody>
       </table>
       <button type="button" className="btn ghost sm" style={{ marginTop: 8, justifySelf: "start" }}
-        onClick={() => update((r) => { if (!getP(r, p)) setP(r, p, []); getP(r, p).push({}); })}>+ {add}</button>
+        onClick={() => update((r) => { if (!Array.isArray(getP(r, p))) setP(r, p, []); getP(r, p).push({}); })}>+ {add}</button>
     </>
   );
 }

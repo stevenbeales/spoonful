@@ -320,7 +320,7 @@ function Rating({ today }: BodyProps) {
         {RATING.map(([v, t]) => (
           <button type="button" key={v} className={`lvl${cur === v ? " on" : ""}`} aria-pressed={cur === v}
             onClick={() => update((r) => { r.cur = v; r.hist = { ...(r.hist ?? {}), [today]: v }; })}>
-            <b>{v}</b><span>{t}</span>
+            <b>{v}</b>{" "}<span>{t}</span>
           </button>
         ))}
       </section>

@@ -50,3 +50,8 @@ next-env.d.ts
 # supabase cli
 supabase/.temp
 supabase/.branches
+
+# test output
+/test-results/
+/playwright-report/
+/coverage/
