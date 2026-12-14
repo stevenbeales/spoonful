@@ -8,7 +8,7 @@ export async function listConversations(sb: SupabaseClient, uid: string): Promis
   const ids = (mine ?? []).map((m) => m.conversation_id);
   if (!ids.length) return [];
   const [{ data: others }, { data: msgs }] = await Promise.all([
-    sb.from("conversation_members").select("conversation_id, profile:profiles(id,handle,name,hue)").in("conversation_id", ids).neq("user_id", uid),
+    sb.from("conversation_members").select("conversation_id, profile:profiles!conversation_members_user_id_fkey(id,handle,name,hue)").in("conversation_id", ids).neq("user_id", uid),
     sb.from("messages").select("conversation_id,body,sender_id,created_at").in("conversation_id", ids).order("created_at", { ascending: false }).limit(200),
   ]);
   return (mine ?? []).map((m) => {

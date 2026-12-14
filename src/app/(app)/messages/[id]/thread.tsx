@@ -42,8 +42,12 @@ export function Thread({ id, me, initial, otherName }: { id: string; me: string;
         if (!body) return;
         setText("");
         const res = await sendMessage(id, body);
-        if ("error" in res && res.error) { setErr(res.error); setText(body); }
-        else setErr("");
+        if ("error" in res && res.error) { setErr(res.error); setText(body); return; }
+        setErr("");
+        if ("message" in res && res.message) {
+          const m = res.message;
+          setMsgs((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
+        }
       }}>
         <input className="in" value={text} onChange={(e) => setText(e.target.value)} placeholder={`Message ${otherName.split(" ")[0]}`} aria-label="Message" maxLength={4000} autoComplete="off" />
         <button className="btn">Send</button>

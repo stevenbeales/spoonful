@@ -32,7 +32,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             <a className="btn ghost sm" href="/api/export">Download my data (JSON)</a>
             <form action={deleteHealthData}><ConfirmSubmit confirm="Tap again to delete all health logs">Delete my health logs</ConfirmSubmit></form>
           </div>
-          <details>
+          <details open={sp.error === "confirm"}>
             <summary className="mute" style={{ cursor: "pointer" }}>Delete my account</summary>
             <form action={deleteAccount} className="stackv" style={{ marginTop: 10 }}>
               <p style={{ margin: 0 }}>This permanently deletes your profile, posts, messages and health logs. Type your email to confirm.</p>

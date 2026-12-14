@@ -65,9 +65,10 @@ test("groups: join, post inside, leave", async ({ page }) => {
   await expect(page.getByText(/No selling, no miracle cures/)).toBeVisible();
   const body = `Told my manager today ${Date.now()}`;
   await page.getByRole("button", { name: "Post here" }).click();
-  await page.getByRole("dialog").getByPlaceholder(/How are you doing today/).fill(body);
-  await expect(page.getByRole("dialog").getByLabel("Post to")).toHaveValue(/.+/);
-  await page.getByRole("dialog").getByRole("button", { name: "Post" }).click();
+  const dialog = page.locator("dialog[open]");
+  await dialog.getByPlaceholder(/How are you doing today/).fill(body);
+  await expect(dialog.getByLabel("Post to")).toHaveValue(/.+/);
+  await dialog.getByRole("button", { name: "Post" }).click();
   await page.reload();
   await expect(page.locator("article", { hasText: body }).getByRole("link", { name: "Working with fibro" })).toBeVisible();
   await page.getByRole("button", { name: "Leave group" }).click();
@@ -87,14 +88,15 @@ test("feed tabs filter by following and groups", async ({ page }) => {
 test("search finds people and posts", async ({ page }) => {
   const target = await newUser("Zephyrine");
   const me = await newUser("Sam");
-  await admin.from("posts").insert({ author_id: target.id, body: "Warm baths help my hips", audience: "everyone" });
+  const bath = `Warm baths help my hips ${Date.now()}`;
+  await admin.from("posts").insert({ author_id: target.id, body: bath, audience: "everyone" });
   await signIn(page, me);
   await page.getByRole("search").getByLabel("Search").fill("Zephyrine");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/search\?q=Zephyrine/);
   await expect(page.getByRole("link", { name: /Zephyrine/ }).first()).toBeVisible();
-  await page.goto("/search?q=warm%20baths");
-  await expect(page.getByText("Warm baths help my hips")).toBeVisible();
+  await page.goto(`/search?q=${encodeURIComponent(bath)}`);
+  await expect(page.getByText(bath)).toBeVisible();
 });
 
 test("blocking hides someone's posts and stops messages", async ({ page }) => {

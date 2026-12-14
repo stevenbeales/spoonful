@@ -360,7 +360,7 @@ const Special = () => (
   <>
     <Sect title="Event">
       <div className="row2">
-        <label className="f">Event <Txt p="event" ph="e.g. Family dinner" /></label>
+        <label className="f">Event <Txt p="event" ph="e.g. Family dinner" label="Event" /></label>
         <label className="f">Date <Txt p="date" type="date" label="Date" /></label>
       </div>
     </Sect>

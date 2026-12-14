@@ -74,7 +74,7 @@ export const saved = (page: Page) => expect(page.locator("p.save")).toHaveText("
 
 export async function post(page: Page, body: string, o: { audience?: "everyone" | "followers" | "private"; note?: string; group?: string } = {}) {
   await page.getByRole("banner").getByRole("button", { name: "New post" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.locator("dialog[open]");
   await dialog.getByPlaceholder(/How are you doing today/).fill(body);
   if (o.audience) await dialog.getByLabel("Who can see it").selectOption(o.audience);
   if (o.group) await dialog.getByLabel("Post to").selectOption({ label: o.group });

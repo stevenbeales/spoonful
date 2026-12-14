@@ -102,10 +102,11 @@ describe("messages", () => {
     expect(decodeURIComponent(e.url)).toContain("only accepts messages");
   });
 
-  it("sends trimmed messages and rejects empty ones", async () => {
-    const sb = session();
+  it("sends trimmed messages, returns the saved message and rejects empty ones", async () => {
+    const msg = { id: "m1", sender_id: "u1", body: "hi", created_at: "2026-12-13T12:00:00Z" };
+    const sb = session({ sb: fakeSupabase({ messages: { data: msg } }) });
     expect(await sendMessage("c1", "   ")).toEqual({ error: "Empty" });
-    expect(await sendMessage("c1", " hi ")).toEqual({ ok: true });
+    expect(await sendMessage("c1", " hi ")).toEqual({ ok: true, message: msg });
     expect(sb.writes("messages", "insert")).toEqual([{ conversation_id: "c1", sender_id: "u1", body: "hi" }]);
   });
 });

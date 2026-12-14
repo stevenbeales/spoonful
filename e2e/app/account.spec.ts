@@ -26,7 +26,7 @@ test("a taken handle is refused", async ({ page }) => {
   await signIn(page, u, "/account");
   await page.getByLabel("Handle").fill(other.handle);
   await page.getByRole("button", { name: "Save profile" }).click();
-  await expect(page.getByRole("alert")).toHaveText("That handle is taken.");
+  await expect(page.locator("p.err")).toHaveText("That handle is taken.");
 });
 
 test("comfort settings change the layout", async ({ page }) => {
@@ -76,9 +76,8 @@ test("deleting the account needs the email and removes everything", async ({ pag
   await open();
   await page.getByLabel("Your email").fill("wrong@example.com");
   await page.getByRole("button", { name: "Delete my account" }).click();
+  // The section stays open after a mismatch so the message is seen.
   await expect(page.getByText("The email didn't match.")).toBeVisible();
-
-  await open();
   await page.getByLabel("Your email").fill(u.email);
   await page.getByRole("button", { name: "Delete my account" }).click();
   await expect(page.getByText("Your account and all its data have been deleted.")).toBeVisible();

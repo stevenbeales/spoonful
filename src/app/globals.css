@@ -142,3 +142,4 @@ details.cms{display:grid;gap:8px}
 .msearch{display:none}@media(max-width:860px){.msearch{display:inline-grid}}
 .app.big{font-size:19px}
 .rowi{display:flex;gap:10px;align-items:center;padding:6px 0}
+dialog.mf:not([open]){display:none}

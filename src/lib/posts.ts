@@ -4,8 +4,8 @@ import type { PostRow } from "@/lib/types";
 
 export const POST_SELECT =
   "id,author_id,group_id,body,audience,content_note,card,created_at,hidden,flagged," +
-  "author:profiles(id,handle,name,hue),group:groups(slug,name),reactions(user_id,kind)," +
-  "comments(id,body,created_at,author_id,author:profiles(id,handle,name,hue))";
+  "author:profiles!posts_author_id_fkey(id,handle,name,hue),group:groups(slug,name),reactions(user_id,kind)," +
+  "comments(id,body,created_at,author_id,author:profiles!comments_author_id_fkey(id,handle,name,hue))";
 
 type Filter = { authors?: string[]; groupIds?: string[]; groupId?: string; authorId?: string; search?: string; limit?: number; before?: string };
 

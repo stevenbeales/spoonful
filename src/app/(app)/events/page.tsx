@@ -11,7 +11,7 @@ export default async function Events() {
   const { supabase, uid, profile } = await getSession();
   const since = hoursAgoISO(3);
   const { data } = await supabase.from("events")
-    .select("id,title,description,format,starts_at,join_url,host:profiles(handle,name),event_rsvps(user_id)")
+    .select("id,title,description,format,starts_at,join_url,host:profiles!events_host_id_fkey(handle,name),event_rsvps(user_id)")
     .gte("starts_at", since).order("starts_at");
   const events = (data ?? []) as unknown as { id: string; title: string; description: string; format: string; starts_at: string; join_url: string | null; host: { handle: string; name: string } | null; event_rsvps: { user_id: string }[] }[];
   const { tz } = await todayLocal();

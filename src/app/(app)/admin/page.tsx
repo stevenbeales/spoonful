@@ -11,7 +11,7 @@ export default async function Admin() {
   const { supabase, profile } = await getSession();
   if (profile.role === "member") notFound();
   const { data } = await supabase.from("reports")
-    .select("id,reason,status,created_at,post:posts(id,body,hidden,author:profiles(handle)),reporter:profiles!reports_reporter_id_fkey(handle)")
+    .select("id,reason,status,created_at,post:posts(id,body,hidden,author:profiles!posts_author_id_fkey(handle)),reporter:profiles!reports_reporter_id_fkey(handle)")
     .eq("status", "open").order("created_at").limit(100);
   const reports = (data as unknown as Rep[]) ?? [];
   return (

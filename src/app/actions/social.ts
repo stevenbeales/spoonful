@@ -126,8 +126,10 @@ export async function sendMessage(conversationId: string, body: string) {
   const { supabase, uid } = await getSession();
   const text = body.trim().slice(0, 4000);
   if (!text) return { error: "Empty" };
-  const { error } = await supabase.from("messages").insert({ conversation_id: conversationId, sender_id: uid, body: text });
-  return error ? { error: "Couldn't send." } : { ok: true };
+  const { data, error } = await supabase.from("messages")
+    .insert({ conversation_id: conversationId, sender_id: uid, body: text })
+    .select("id,sender_id,body,created_at").single();
+  return error || !data ? { error: "Couldn't send." } : { ok: true, message: data as { id: string; sender_id: string; body: string; created_at: string } };
 }
 
 export async function markConversationRead(conversationId: string) {

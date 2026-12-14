@@ -127,6 +127,8 @@ export NEXT_PUBLIC_SUPABASE_URL=$API_URL \
 npm run test:e2e
 ```
 
+Without Supabase Realtime, set `E2E_NO_REALTIME=1`: the live-delivery check in the messages test then reloads instead of waiting for the message to arrive on its own. Playwright builds and starts a fresh server for each run; set `E2E_REUSE_SERVER=1` to reuse one that's already running.
+
 GitHub Actions (`.github/workflows/ci.yml`) runs everything on every push: lint, types and unit tests; the database tests against Postgres 16; and all browser tests against a local Supabase stack.
 
 ## Before launch

@@ -97,10 +97,13 @@ test("targets support several entries", async ({ page }) => {
   const u = await newUser("Aisha");
   await signIn(page, u, "/track/targets");
   await page.getByRole("button", { name: "Start a target" }).click();
-  await page.getByLabel("What").fill("Walk");
+  await page.getByLabel("What", { exact: true }).fill("Walk");
   await saved(page);
+  const first = page.url();
   await page.getByRole("button", { name: "+ New target" }).click();
-  await page.getByLabel("What").fill("Stretch");
+  await expect(page).not.toHaveURL(first);
+  await expect(page.getByLabel("What", { exact: true })).toHaveValue("");
+  await page.getByLabel("What", { exact: true }).fill("Stretch");
   await saved(page);
   await page.reload();
   await expect(page.getByRole("link", { name: "Walk" })).toBeVisible();

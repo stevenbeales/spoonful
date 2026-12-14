@@ -9,7 +9,7 @@ test("messages respect the recipient's setting and arrive live", async ({ page, 
   const rosaPage = await asUser(browser, rosa, `/u/${maya.handle}`);
   await rosaPage.locator(".prof").getByRole("button", { name: "Message" }).click();
   await expect(rosaPage).toHaveURL(/\/messages\?error=/);
-  await expect(rosaPage.getByRole("alert")).toContainText("only accepts messages from people they follow");
+  await expect(rosaPage.locator("p.err")).toContainText("only accepts messages from people they follow");
 
   // Once Maya follows Rosa, Rosa can write to her.
   await signIn(page, maya, `/u/${rosa.handle}`);
@@ -28,11 +28,17 @@ test("messages respect the recipient's setting and arrive live", async ({ page, 
   await rosaPage.getByRole("button", { name: "Send" }).click();
   await expect(rosaPage.locator(".bub.me")).toHaveText(/Want the stretch link/);
 
-  // Arrives on Maya's open thread without a reload.
-  await expect(page.locator(".bub:not(.me)")).toHaveText(/Want the stretch link/, { timeout: 15_000 });
+  // Arrives on Maya's open thread without a reload (needs Supabase Realtime).
+  if (!process.env.E2E_NO_REALTIME) {
+    await expect(page.locator(".bub:not(.me)")).toHaveText(/Want the stretch link/, { timeout: 15_000 });
+  } else {
+    await page.reload();
+    await expect(page.locator(".bub:not(.me)")).toHaveText(/Want the stretch link/);
+  }
   await page.getByLabel("Message").fill("Yes please!");
   await page.getByRole("button", { name: "Send" }).click();
-  await expect(rosaPage.locator(".bub:not(.me)")).toHaveText(/Yes please!/, { timeout: 15_000 });
+  await expect(page.locator(".bub.me")).toHaveText(/Yes please!/);
+  if (!process.env.E2E_NO_REALTIME) await expect(rosaPage.locator(".bub:not(.me)")).toHaveText(/Yes please!/, { timeout: 15_000 });
 
   // Starting again reuses the same conversation.
   await rosaPage.goto(`/u/${maya.handle}`);
