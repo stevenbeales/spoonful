@@ -26,7 +26,7 @@ export default async function Track() {
               const locked = BILLING_ENFORCED && t.plus && plan === "free";
               return (
                 <Link key={id} className="card tile" href={`/track/${id}`}>
-                  <span className="kind">{t.per === "multi" ? "Multiple entries" : t.per === "single" ? "One plan" : `Every ${t.per}`}{locked ? " · Plus" : ""}</span>
+                  <span className="kind">{t.id === "phq" ? "Every 2 weeks" : t.id === "fpq" ? "Every 4 weeks" : t.per === "multi" ? "Multiple entries" : t.per === "single" ? "One plan" : `Every ${t.per}`}{locked ? " · Plus" : ""}</span>
                   <b style={{ fontSize: 18 }}>{t.name}</b>
                   <span className="mute">{t.desc}</span>
                   <small className="mute">{last[id] ? `Updated ${ago(last[id])}` : "Not started"}</small>

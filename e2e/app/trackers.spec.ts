@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { daysAgo, newUser, saved, seedEntry, signIn, storedEntries, today } from "./support";
 
-const ALL = ["checkin", "flare", "food", "activity", "envelope", "symptoms", "weekly", "mood", "envprofile", "rating", "targets", "routines", "relapse", "special"];
+const ALL = ["checkin", "flare", "food", "activity", "envelope", "symptoms", "weekly", "mood", "envprofile", "rating", "targets", "routines", "relapse", "special", "phq", "fpq"];
 
 test("one-tap spoons on the home page is saved and shown everywhere", async ({ page }) => {
   const u = await newUser("Maya");
@@ -48,13 +48,23 @@ test("out-of-range values are refused with a message", async ({ page }) => {
 test("every tracker opens and saves", async ({ page }) => {
   const u = await newUser("Jonah");
   await signIn(page, u, "/track");
-  for (const group of ["Daily", "Weekly", "Monthly", "Pacing plan"]) await expect(page.getByRole("heading", { name: group })).toBeVisible();
+  for (const group of ["Daily", "Weekly", "Monthly", "Pacing plan", "Screeners"]) await expect(page.getByRole("heading", { name: group })).toBeVisible();
   for (const id of ALL) {
     await page.goto(`/track/${id}`);
     if (id === "targets" || id === "special") {
       await page.getByRole("button", { name: /^Start a / }).click();
     }
     await expect(page.locator("p.save")).toHaveText("Changes save automatically");
+    if (id === "fpq") {
+      await page.getByRole("group", { name: /going out to eat/ }).getByRole("button", { name: "Mild difficulty" }).click();
+      await saved(page);
+      continue;
+    }
+    if (id === "phq") {
+      await page.getByRole("group", { name: /^Little interest/ }).getByRole("button", { name: "Several days" }).click();
+      await saved(page);
+      continue;
+    }
     if (id === "rating") {
       await page.getByRole("button", { name: /^40 / }).click();
       await saved(page);

@@ -64,6 +64,45 @@ describe("insights", () => {
     expect(t).toContain("Sat, Dec 12: spoons 4, pain 6, fatigue 7, fog 3, sleep 6.5h — bad night");
   });
 
+  it("adds recent PHQ-9 results, most recent first, with question 9", async () => {
+    const sb = fakeSupabase({
+      tracker_entries: (q) => {
+        const tracker = q.calls.find((c) => c.method === "eq" && c.args[0] === "tracker")?.args[1];
+        if (tracker !== "phq") return { data: tracker === "rating" ? null : [] };
+        return { data: [
+          enc("phq", "2026-11-20", { q: [2, 2, 2, 2, 2, 2, 2, 2, 0] }),
+          enc("phq", "2026-12-04", { q: [1, 1, 1, 2, 1, 1, 2, 1, 1], diff: "Somewhat difficult" }),
+          enc("phq", "2026-12-10", { q: [1, 1] }), // incomplete: left out of the summary
+        ] };
+      },
+    });
+    const i = await loadInsights(sb as never, "u1", today);
+    expect(i.phq.map((p) => p.key)).toEqual(["2026-12-10", "2026-12-04", "2026-11-20"]);
+    const t = appointmentText(i, today);
+    expect(t).toContain("PHQ-9 depression screener (most recent first):");
+    expect(t).toContain("Fri, Dec 4: 11 / 27, moderate; difficulty: somewhat difficult; question 9 (thoughts of being better off dead or of self-harm): several days");
+    expect(t).toContain("Fri, Nov 20: 16 / 27, moderately severe; question 9 (thoughts of being better off dead or of self-harm): not at all");
+    expect(t).not.toContain("Dec 10: 2");
+  });
+
+  it("adds recent FPQ scores to the summary", async () => {
+    const sb = fakeSupabase({
+      tracker_entries: (q) => {
+        const tracker = q.calls.find((c) => c.method === "eq" && c.args[0] === "tracker")?.args[1];
+        if (tracker !== "fpq") return { data: tracker === "rating" ? null : [] };
+        return { data: [
+          enc("fpq", "2026-11-15", { s: Array(22).fill(3), work: "No" }),
+          enc("fpq", "2026-12-12", { s: Array(22).fill(2), work: "Yes", w: [4, 4, 4, 4, 4] }),
+        ] };
+      },
+    });
+    const i = await loadInsights(sb as never, "u1", today);
+    const t = appointmentText(i, today);
+    expect(t).toContain("Fibromyalgia Participation Questionnaire (FPQ, 0–100, 100 = no restriction; most recent first):");
+    expect(t).toContain("Sat, Dec 12: social life 75, daily life 75, work 25");
+    expect(t).toContain("Sun, Nov 15: social life 50, daily life 50, work not applicable");
+  });
+
   it("says when there were no flares", async () => {
     const i = await loadInsights(sbWith([]) as never, "u1", today);
     expect(appointmentText(i, today)).toContain("- None logged");

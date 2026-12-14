@@ -90,11 +90,11 @@ export function Area({ p, ph = "", rows = 3 }: { p: string; ph?: string; rows?: 
   const { get, set } = useEditor();
   return <textarea className="in" rows={rows} aria-label={ph || "Notes"} placeholder={ph} value={get(p) ?? ""} onChange={(e) => set(p, e.target.value)} />;
 }
-export function Chips({ p, options }: { p: string; options: (string | number | [string | number, string])[] }) {
+export function Chips({ p, options, labelledBy }: { p: string; options: (string | number | [string | number, string])[]; labelledBy?: string }) {
   const { get, set } = useEditor();
   const cur = get(p);
   return (
-    <div className="chips" role="group">
+    <div className="chips" role="group" aria-labelledby={labelledBy}>
       {options.map((o) => {
         const [v, l] = Array.isArray(o) ? o : [o, String(o)];
         const on = cur !== "" && cur != null && cur === v;

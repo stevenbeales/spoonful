@@ -6,13 +6,13 @@ export type Rec = Record<string, any>;
 export type Period = "day" | "week" | "month" | "single" | "multi";
 export type TrackerId =
   | "checkin" | "flare" | "food" | "activity" | "envelope" | "symptoms" | "weekly"
-  | "mood" | "envprofile" | "rating" | "targets" | "routines" | "relapse" | "special";
+  | "mood" | "envprofile" | "rating" | "targets" | "routines" | "relapse" | "special" | "phq" | "fpq";
 
 export type TrackerDef = {
   id: TrackerId;
   name: string;
   per: Period;
-  kind: "Daily" | "Weekly" | "Monthly" | "Pacing plan";
+  kind: "Daily" | "Weekly" | "Monthly" | "Pacing plan" | "Screeners";
   desc: string;
   plus?: boolean; // Plus plan when billing is enforced
   label?: string; // multi: what one entry is called
@@ -50,6 +50,97 @@ export const TRIGGERS = [
   "Sleep deprivation", "Skipped meals", "Weather change", "Overexertion", "Stress", "Bright light",
   "Noise", "Food", "Travel", "Long sitting or standing",
 ];
+
+/* PHQ-9 (Patient Health Questionnaire-9). Kroenke, Spitzer & Williams, 2001.
+   Developed by Drs. Spitzer, Williams, Kroenke and colleagues with an educational grant from Pfizer Inc.
+   "No permission required to reproduce, translate, display or distribute." */
+export const PHQ9_ITEMS = [
+  "Little interest or pleasure in doing things",
+  "Feeling down, depressed, or hopeless",
+  "Trouble falling or staying asleep, or sleeping too much",
+  "Feeling tired or having little energy",
+  "Poor appetite or overeating",
+  "Feeling bad about yourself — or that you are a failure or have let yourself or your family down",
+  "Trouble concentrating on things, such as reading the newspaper or watching television",
+  "Moving or speaking so slowly that other people could have noticed? Or the opposite — being so fidgety or restless that you have been moving around a lot more than usual",
+  "Thoughts that you would be better off dead or of hurting yourself in some way",
+];
+export const PHQ9_OPTIONS: [number, string][] = [[0, "Not at all"], [1, "Several days"], [2, "More than half the days"], [3, "Nearly every day"]];
+export const PHQ9_DIFFICULTY = ["Not difficult at all", "Somewhat difficult", "Very difficult", "Extremely difficult"];
+const PHQ9_BANDS: [number, string][] = [[20, "Severe"], [15, "Moderately severe"], [10, "Moderate"], [5, "Mild"], [0, "Minimal"]];
+
+export type Phq9Result = { score: number; answered: number; complete: boolean; severity: string | null; item9: number | null };
+/** Totals the nine items (0–3 each, 0–27 overall). Severity is given only once every item is answered. */
+export function phq9Score(r: { q?: unknown[] } | null | undefined): Phq9Result {
+  const q = Array.isArray(r?.q) ? r!.q : [];
+  const vals = Array.from({ length: 9 }, (_, i) => {
+    const v = q[i];
+    return typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 3 ? v : null;
+  });
+  const answered = vals.filter((v) => v != null).length;
+  const score = vals.reduce<number>((s, v) => s + (v ?? 0), 0);
+  const complete = answered === 9;
+  return { score, answered, complete, severity: complete ? PHQ9_BANDS.find(([min]) => score >= min)![1] : null, item9: vals[8] };
+}
+
+/* FPQ (Fibromyalgia Participation Questionnaire). Farin, Ullrich & Hauer, Health and Quality of Life Outcomes 2013, 11:135.
+   Item wording from the English translation of the Turkish validation form (Altan et al., Eur J Rheumatol 2018).
+   Scales from the original paper: social life (FPQ-S, 11 items), daily life (FPQ-D, 11), work life (FPQ-W, 5). */
+export const FPQ_ITEMS: [string, "S" | "D"][] = [
+  ["Going out to eat in your free time?", "D"],
+  ["Giving money or receiving change when paying for something (e.g., while shopping)?", "D"],
+  ["Attending birthday celebrations with many guests?", "S"],
+  ["Inviting a few friends to your home?", "S"],
+  ["Traveling between cities (long-distance travel)?", "S"],
+  ["Keeping up with your daily appointments?", "D"],
+  ["Attending cultural activities (concerts, cinema, theater)?", "S"],
+  ["Pursuing your hobbies?", "S"],
+  ["Handling your own official paperwork (insurance or financial matters)?", "D"],
+  ["Balancing your private life with your job or household chores?", "S"],
+  ["Trying to carry out your usual activities the day after a very active day?", "S"],
+  ["Organizing celebrations for friends or family?", "S"],
+  ["Meeting up with your friends?", "D"],
+  ["Taking care of your daily tasks (such as work, housework, personal life)?", "S"],
+  ["Spending time together with your spouse/partner?", "S"],
+  ["Talking on the phone with people outside your immediate family/close circle?", "D"],
+  ["Going out at night or going out for entertainment/fun?", "S"],
+  ["Doing your shopping?", "D"],
+  ["Scheduling/planning your private life?", "D"],
+  ["Making decisions in everyday life?", "D"],
+  ["When an unexpected guest arrives?", "D"],
+  ["Going to the bank (e.g., withdrawing money, making transfers)?", "D"],
+];
+export const FPQ_WORK_ITEMS = [
+  "Performing occupational activities such as carrying things or working on a computer?",
+  "Doing your work at the required pace/speed?",
+  "Concentrating on your work?",
+  "Performing multiple tasks at the same time (multitasking)?",
+  "Fulfilling your job responsibilities?",
+];
+export const FPQ_OPTIONS: [number, string][] = [[1, "No difficulty"], [2, "Mild difficulty"], [3, "Moderate difficulty"], [4, "Severe difficulty"], [5, "Impossible"]];
+
+export type FpqScale = { score: number | null; answered: number; of: number };
+const fpqValid = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 5 ? v : null);
+/** Sum of a scale's items rescaled to 0–100, where 100 is the best possible participation (no difficulty).
+    Only scored once every item in the scale is answered. */
+function fpqScale(vals: (number | null)[]): FpqScale {
+  const answered = vals.filter((v) => v != null).length;
+  if (answered < vals.length) return { score: null, answered, of: vals.length };
+  const sum = vals.reduce<number>((s, v) => s + v!, 0);
+  return { score: Math.round((100 * (5 * vals.length - sum)) / (4 * vals.length)), answered, of: vals.length };
+}
+export function fpqScore(r: { s?: unknown[]; work?: unknown; w?: unknown[] } | null | undefined) {
+  const s = Array.isArray(r?.s) ? r!.s : [];
+  const w = Array.isArray(r?.w) ? r!.w : [];
+  const vals = FPQ_ITEMS.map((_, i) => fpqValid(s[i]));
+  const working = r?.work === "Yes";
+  return {
+    social: fpqScale(vals.filter((_, i) => FPQ_ITEMS[i][1] === "S")),
+    daily: fpqScale(vals.filter((_, i) => FPQ_ITEMS[i][1] === "D")),
+    work: working ? fpqScale(FPQ_WORK_ITEMS.map((_, i) => fpqValid(w[i]))) : null,
+    working,
+  };
+}
 
 const num = (x: unknown) => (x === "" || x == null || isNaN(Number(x)) ? null : Number(x));
 export const avg = (a: unknown[]) => {
@@ -170,6 +261,22 @@ const T: Record<TrackerId, TrackerDef> = {
     desc: "Know your triggers and warning signs, and plan your response.",
     init: () => ({ tr: ["", ""], ws: ["", ""], rs: ["", ""], av: ["", ""] }),
   },
+  phq: {
+    id: "phq", name: "PHQ-9 depression screener", per: "day", kind: "Screeners",
+    desc: "Nine questions about the last two weeks. A screening tool to share with your clinician, not a diagnosis.",
+    init: () => ({ q: [] }),
+    // No summary card: answers, including thoughts of self-harm, are never shared in posts.
+  },
+  fpq: {
+    id: "fpq", name: "Fibromyalgia participation questionnaire (FPQ)", per: "day", kind: "Screeners",
+    desc: "How much fibromyalgia has limited your social life, daily life and work over the last 4 weeks.",
+    init: () => ({ s: [], w: [] }),
+    card: (r, k) => {
+      const f = fpqScore(r);
+      const v = (x: FpqScale | null) => (x?.score == null ? "–" : `${x.score} / 100`);
+      return { title: `Participation (FPQ) · ${fmt(parseYmd(k))}`, stats: [["Social life", v(f.social)], ["Daily life", v(f.daily)], ...(f.work ? [["Work", v(f.work)] as [string, string]] : [])] };
+    },
+  },
   special: {
     id: "special", name: "Special event worksheet", per: "multi", kind: "Pacing plan", plus: true, campbell: true, label: "event",
     desc: "Plan actions before, during and after a holiday, trip or big day.",
@@ -185,6 +292,7 @@ export const GROUPS: [string, TrackerId[]][] = [
   ["Weekly", ["activity", "envelope", "symptoms", "weekly"]],
   ["Monthly", ["mood"]],
   ["Pacing plan", ["envprofile", "rating", "targets", "routines", "relapse", "special"]],
+  ["Screeners", ["phq", "fpq"]],
 ];
 
 export const SOURCE_NOTE =

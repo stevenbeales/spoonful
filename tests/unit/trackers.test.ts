@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { avg, f1, GROUPS, isTracker, periodKey, periodLabel, shiftPeriod, TRACKERS, validKey, weekDates } from "@/lib/trackers/defs";
+import { avg, f1, FPQ_ITEMS, fpqScore, GROUPS, PHQ9_ITEMS, phq9Score, isTracker, periodKey, periodLabel, shiftPeriod, TRACKERS, validKey, weekDates } from "@/lib/trackers/defs";
 import { parseYmd, ymd } from "@/lib/dates";
 
 describe("tracker definitions", () => {
-  it("has all 14 trackers, each listed once in the hub", () => {
-    expect(Object.keys(TRACKERS)).toHaveLength(14);
+  it("has all 16 trackers, each listed once in the hub", () => {
+    expect(Object.keys(TRACKERS)).toHaveLength(16);
     const listed = GROUPS.flatMap(([, ids]) => ids);
-    expect(new Set(listed).size).toBe(14);
+    expect(new Set(listed).size).toBe(16);
     expect(listed.every(isTracker)).toBe(true);
     expect(isTracker("nope")).toBe(false);
   });
@@ -23,6 +23,7 @@ describe("tracker definitions", () => {
     expect(TRACKERS.checkin.plus).toBeFalsy();
     expect(TRACKERS.flare.plus).toBeFalsy();
     expect(TRACKERS.rating.plus).toBeFalsy();
+    expect(TRACKERS.phq.plus).toBeFalsy();
     expect(TRACKERS.envelope.plus).toBe(true);
   });
 
@@ -128,5 +129,78 @@ describe("summary cards", () => {
   it("rating and targets", () => {
     expect(stats("rating", { cur: 40, hist: { a: 30, b: 40 } }, "main")).toEqual({ Current: "40", Entries: "2" });
     expect(TRACKERS.targets.card!({ what: "Walk", much: "10 min", conf: 7 }, "abc123xy").title).toBe("Target: Walk");
+  });
+});
+
+describe("PHQ-9", () => {
+  const all = (v: number) => ({ q: Array(9).fill(v) });
+  const withTotal = (total: number) => { const q = Array(9).fill(0); for (let i = 0; total > 0; i++, total -= Math.min(3, total)) q[i] = Math.min(3, total); return { q }; };
+
+  it("has nine items, question 9 about self-harm", () => {
+    expect(PHQ9_ITEMS).toHaveLength(9);
+    expect(PHQ9_ITEMS[8]).toMatch(/better off dead or of hurting yourself/);
+  });
+
+  it.each([[0, "Minimal"], [4, "Minimal"], [5, "Mild"], [9, "Mild"], [10, "Moderate"], [14, "Moderate"], [15, "Moderately severe"], [19, "Moderately severe"], [20, "Severe"], [27, "Severe"]])(
+    "a total of %i is %s", (total, band) => {
+      const r = phq9Score(withTotal(total as number));
+      expect(r.score).toBe(total);
+      expect(r.severity).toBe(band);
+    });
+
+  it("gives no severity until every question is answered", () => {
+    const r = phq9Score({ q: [3, 3, 3, 3, 3, 3, 3, 3] });
+    expect(r).toMatchObject({ score: 24, answered: 8, complete: false, severity: null, item9: null });
+  });
+
+  it("ignores blanks and out-of-range values", () => {
+    expect(phq9Score({ q: [1, "", null, 7, -1, 2.5, "3", 2, 1] })).toMatchObject({ score: 4, answered: 3 });
+    expect(phq9Score(null).answered).toBe(0);
+    expect(phq9Score({ q: "nope" } as never).score).toBe(0);
+  });
+
+  it("reports question 9 separately", () => {
+    expect(phq9Score({ q: [0, 0, 0, 0, 0, 0, 0, 0, 1] }).item9).toBe(1);
+    expect(phq9Score(all(0)).item9).toBe(0);
+  });
+
+  it("is never shareable as a post card", () => {
+    expect(TRACKERS.phq.card).toBeUndefined();
+  });
+});
+
+describe("FPQ", () => {
+  const filled = (v: number) => ({ s: Array(22).fill(v) });
+  it("splits the 22 questions into 11 social-life and 11 daily-life items, as published", () => {
+    expect(FPQ_ITEMS.filter(([, k]) => k === "S")).toHaveLength(11);
+    expect(FPQ_ITEMS.filter(([, k]) => k === "D")).toHaveLength(11);
+    expect(FPQ_ITEMS[2]).toEqual(["Attending birthday celebrations with many guests?", "S"]);
+    expect(FPQ_ITEMS[21]).toEqual(["Going to the bank (e.g., withdrawing money, making transfers)?", "D"]);
+  });
+  it("scores 100 for no difficulty and 0 for impossible", () => {
+    expect(fpqScore(filled(1))).toMatchObject({ social: { score: 100 }, daily: { score: 100 }, work: null });
+    expect(fpqScore(filled(5))).toMatchObject({ social: { score: 0 }, daily: { score: 0 } });
+    expect(fpqScore(filled(3)).social.score).toBe(50);
+  });
+  it("scores each scale only from its own items", () => {
+    const s = FPQ_ITEMS.map(([, k]) => (k === "S" ? 5 : 1));
+    expect(fpqScore({ s })).toMatchObject({ social: { score: 0 }, daily: { score: 100 } });
+  });
+  it("waits for every item in a scale before scoring it", () => {
+    const s = Array(22).fill(2); s[0] = ""; // item 1 is a daily-life item
+    expect(fpqScore({ s })).toMatchObject({ social: { score: 75, answered: 11 }, daily: { score: null, answered: 10, of: 11 } });
+  });
+  it("adds the work scale only for people who work or study", () => {
+    expect(fpqScore({ ...filled(1), work: "No", w: [5, 5, 5, 5, 5] }).work).toBeNull();
+    expect(fpqScore({ ...filled(1), work: "Yes", w: [2, 2, 2, 2, 2] }).work).toEqual({ score: 75, answered: 5, of: 5 });
+    expect(fpqScore({ ...filled(1), work: "Yes", w: [2] }).work).toMatchObject({ score: null, answered: 1 });
+  });
+  it("ignores values outside 1–5", () => {
+    const s = Array(22).fill(1); s[2] = 0; s[3] = 6;
+    expect(fpqScore({ s }).social.answered).toBe(9);
+  });
+  it("shares a card with the scale scores", () => {
+    expect(TRACKERS.fpq.card!({ ...filled(1), work: "Yes", w: [3, 3, 3, 3, 3] }, "2026-12-13").stats)
+      .toEqual([["Social life", "100 / 100"], ["Daily life", "100 / 100"], ["Work", "50 / 100"]]);
   });
 });

@@ -18,6 +18,15 @@ const SCHEMAS: Partial<Record<TrackerId, z.ZodType>> = {
     sleep: z.union([z.number().min(0).max(24), z.literal("")]).optional(),
     quality: z.string().max(10).optional(), mood: z.string().max(10).optional(), note: z.string().max(4000).optional(),
   }).passthrough(),
+  phq: z.object({
+    q: z.array(z.union([z.number().int().min(0).max(3), z.literal(""), z.null(), z.undefined()])).max(9).optional(),
+    diff: z.string().max(40).optional(),
+  }).strict(),
+  fpq: z.object({
+    s: z.array(z.union([z.number().int().min(1).max(5), z.literal(""), z.null(), z.undefined()])).max(22).optional(),
+    work: z.enum(["Yes", "No", ""]).optional(),
+    w: z.array(z.union([z.number().int().min(1).max(5), z.literal(""), z.null(), z.undefined()])).max(5).optional(),
+  }).strict(),
   rating: z.object({ cur: z.number().min(0).max(100).optional(), hist: z.record(z.string(), z.number().min(0).max(100)).optional() }).passthrough(),
 };
 const ANY = z.record(z.string(), z.unknown());

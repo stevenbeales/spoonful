@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import Link from "next/link";
 import { Area, Check, Chips, Fields, List, Multi, Num, Rows, Scale, Sect, Txt, useEditor } from "./editor";
-import { avg, DAY_NAMES, f1, FLARE_SYMPTOMS, RATING, SYMPTOMS, TRIGGERS, weekDates, type TrackerId } from "@/lib/trackers/defs";
+import { avg, DAY_NAMES, f1, FLARE_SYMPTOMS, FPQ_ITEMS, FPQ_OPTIONS, FPQ_WORK_ITEMS, fpqScore, PHQ9_DIFFICULTY, PHQ9_ITEMS, PHQ9_OPTIONS, phq9Score, RATING, SYMPTOMS, TRIGGERS, weekDates, type TrackerId } from "@/lib/trackers/defs";
 import { fmt, parseYmd } from "@/lib/dates";
 
 type BodyProps = { periodKey: string; today: string; ratingCur?: number | null };
@@ -368,10 +368,117 @@ const Special = () => (
   </>
 );
 
+/* ---------------- PHQ-9 ---------------- */
+export function CrisisSupport() {
+  return (
+    <section className="crisis" role="alert" aria-labelledby="crisis-h">
+      <h3 id="crisis-h">You don&apos;t have to handle this alone</h3>
+      <p>Thank you for answering honestly. Thoughts like these are worth talking about with someone today.</p>
+      <ul className="ul">
+        <li><b>In the US:</b> call or text <a href="tel:988">988</a> (Suicide &amp; Crisis Lifeline), any time, day or night. You can also chat at <a href="https://988lifeline.org" target="_blank" rel="noopener noreferrer">988lifeline.org</a>.</li>
+        <li><b>If you might act on these thoughts or are in danger now:</b> call <a href="tel:911">911</a> or go to the nearest emergency room.</li>
+        <li><b>Outside the US:</b> call your local emergency number.</li>
+        <li>Let your doctor or a trusted person know how you&apos;ve been feeling.</li>
+      </ul>
+      <p className="sm-t" style={{ margin: 0 }}>Spoonful doesn&apos;t share these answers with anyone, including moderators.</p>
+    </section>
+  );
+}
+
+function PhqResult() {
+  const { rec } = useEditor();
+  const r = phq9Score(rec);
+  return (
+    <div className="phq-score" aria-live="polite">
+      <span><small>Total score</small><b>{r.score}<span className="mute"> / 27</span></b></span>
+      <span><small>{r.complete ? "Severity" : "Answered"}</small><b>{r.complete ? r.severity : `${r.answered} of 9`}</b></span>
+    </div>
+  );
+}
+
+function Phq() {
+  const { rec } = useEditor();
+  const r = phq9Score(rec);
+  return (
+    <div className="two">
+      <div className="stackv">
+        <Sect title="Over the last 2 weeks, how often have you been bothered by any of the following problems?">
+          <ol className="phq">
+            {PHQ9_ITEMS.map((text, i) => (
+              <li key={i}>
+                <p id={`phq-q${i}`}>{text}</p>
+                <Chips p={`q.${i}`} options={PHQ9_OPTIONS} labelledBy={`phq-q${i}`} />
+                {i === 8 && (r.item9 ?? 0) > 0 ? <CrisisSupport /> : null}
+              </li>
+            ))}
+          </ol>
+        </Sect>
+        {r.score > 0 ? (
+          <Sect title="If you checked off any problems, how difficult have these problems made it for you to do your work, take care of things at home, or get along with other people?">
+            <Chips p="diff" options={PHQ9_DIFFICULTY} />
+          </Sect>
+        ) : null}
+      </div>
+      <aside className="card sum">
+        <h3>Your result</h3>
+        <PhqResult />
+        {(r.item9 ?? 0) > 0 ? <p className="err" style={{ margin: 0 }}><b>Please see the support information under question 9.</b></p> : null}
+        <p className="sm-t" style={{ margin: 0 }}>
+          Scores: 0–4 minimal, 5–9 mild, 10–14 moderate, 15–19 moderately severe, 20–27 severe. Scores of 10 or more are a common reason to follow up with a clinician.
+        </p>
+        <p className="sm-t mute" style={{ margin: 0 }}>This is a screening tool, not a diagnosis. Take your result to your doctor, who can look at it alongside everything else. Fibromyalgia symptoms like poor sleep and tiredness can raise the score.</p>
+        <p className="sm-t mute" style={{ margin: 0 }}>PHQ-9 developed by Drs. Robert L. Spitzer, Janet B.W. Williams, Kurt Kroenke and colleagues, with an educational grant from Pfizer Inc. No permission required to reproduce, translate, display or distribute.</p>
+      </aside>
+    </div>
+  );
+}
+
+/* ---------------- FPQ ---------------- */
+function FpqQuestion({ p, id, text, n }: { p: string; id: string; text: string; n: number }) {
+  return (
+    <li value={n}>
+      <p id={id}>…{text}</p>
+      <Chips p={p} options={FPQ_OPTIONS} labelledBy={id} />
+    </li>
+  );
+}
+function Fpq() {
+  const { rec } = useEditor();
+  const f = fpqScore(rec);
+  const show = (label: string, x: { score: number | null; answered: number; of: number } | null) =>
+    x ? <span><small>{label}</small><b>{x.score == null ? `${x.answered} of ${x.of}` : <>{x.score}<span className="mute"> / 100</span></>}</b></span> : null;
+  return (
+    <div className="two">
+      <div className="stackv">
+        <Sect title="Over the past 4 weeks, to what extent did you experience difficulty due to your illness, …"
+          sub="If you haven't done an activity in the past 4 weeks, answer as if you had tried to do it.">
+          <ol className="phq">{FPQ_ITEMS.map(([text], i) => <FpqQuestion key={i} p={`s.${i}`} id={`fpq-s${i}`} text={text.replace(/^./, (c) => c.toLowerCase())} n={i + 1} />)}</ol>
+        </Sect>
+        <Sect title="Are you currently working at a job or continuing vocational or academic education (e.g., school, vocational high school, university)?"
+          sub="Even if you are currently sick or on medical leave, if you hold a job, your working life counts as ongoing.">
+          <Chips p="work" options={["Yes", "No"]} />
+        </Sect>
+        {f.working ? (
+          <Sect title="Over the past 4 weeks, to what extent did you experience difficulty at work due to your illness, …">
+            <ol className="phq">{FPQ_WORK_ITEMS.map((text, i) => <FpqQuestion key={i} p={`w.${i}`} id={`fpq-w${i}`} text={text.replace(/^./, (c) => c.toLowerCase())} n={i + 24} />)}</ol>
+          </Sect>
+        ) : null}
+      </div>
+      <aside className="card sum">
+        <h3>Your scores</h3>
+        <div className="phq-score" aria-live="polite">{show("Social life", f.social)}{show("Daily life", f.daily)}{show("Work", f.work)}</div>
+        <p className="sm-t" style={{ margin: 0 }}>Each scale runs from 0 to 100. 100 means no restriction; lower scores mean fibromyalgia is limiting that part of life more. A scale is scored once all its questions are answered.</p>
+        <p className="sm-t mute" style={{ margin: 0 }}>There are no official cut-offs. The FPQ is most useful for seeing change over time, so try taking it every 4 weeks.</p>
+        <p className="sm-t mute" style={{ margin: 0 }}>FPQ: Farin E, Ullrich A, Hauer J. Health and Quality of Life Outcomes 2013;11:135. Wording from the English translation of the Turkish validation form (Altan L, et al. Eur J Rheumatol 2018;5(1):40-44).</p>
+      </aside>
+    </div>
+  );
+}
+
 export const BODIES: Record<TrackerId, (p: BodyProps) => React.ReactNode> = {
   checkin: Checkin, flare: Flare, food: Food, activity: Activity, envelope: Envelope, symptoms: Symptoms,
   weekly: Weekly, mood: Mood, envprofile: EnvProfile, rating: Rating, targets: Targets, routines: Routines,
-  relapse: Relapse, special: Special,
+  relapse: Relapse, special: Special, phq: Phq, fpq: Fpq,
 };
 
 export function TrackerBody({ tracker, ...p }: BodyProps & { tracker: TrackerId }) {

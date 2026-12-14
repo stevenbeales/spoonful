@@ -77,6 +77,40 @@ describe("saveEntry", () => {
   });
 });
 
+describe("PHQ-9 validation", () => {
+  beforeEach(() => session());
+  it("accepts answers 0–3 and a difficulty rating", async () => {
+    expect((await saveEntry("phq", "2026-12-13", { q: [0, 1, 2, 3, "", null], diff: "Somewhat difficult" })).ok).toBe(true);
+    // Answering question 9 first leaves empty slots before it.
+    const sparse: unknown[] = []; sparse[8] = 1;
+    expect((await saveEntry("phq", "2026-12-13", { q: sparse })).ok).toBe(true);
+  });
+  it("rejects out-of-range answers, extra questions and unknown fields", async () => {
+    expect((await saveEntry("phq", "2026-12-13", { q: [4] })).ok).toBe(false);
+    expect((await saveEntry("phq", "2026-12-13", { q: [1.5] })).ok).toBe(false);
+    expect((await saveEntry("phq", "2026-12-13", { q: Array(10).fill(0) })).ok).toBe(false);
+    expect((await saveEntry("phq", "2026-12-13", { q: [], note: "x" })).ok).toBe(false);
+  });
+  it("can't be turned into a shared summary", async () => {
+    session({ sb: fakeSupabase({ tracker_entries: { data: row("2026-12-13", { q: [3] }) } }) });
+    expect(await summaryCard("phq", "2026-12-13")).toBeNull();
+  });
+});
+
+describe("FPQ validation", () => {
+  beforeEach(() => session());
+  it("accepts answers 1–5 and the work question", async () => {
+    expect((await saveEntry("fpq", "2026-12-13", { s: [1, 5, "", null], work: "Yes", w: [3] })).ok).toBe(true);
+  });
+  it("rejects 0, 6, too many answers and unknown fields", async () => {
+    expect((await saveEntry("fpq", "2026-12-13", { s: [0] })).ok).toBe(false);
+    expect((await saveEntry("fpq", "2026-12-13", { s: [6] })).ok).toBe(false);
+    expect((await saveEntry("fpq", "2026-12-13", { s: Array(23).fill(1) })).ok).toBe(false);
+    expect((await saveEntry("fpq", "2026-12-13", { work: "Maybe" })).ok).toBe(false);
+    expect((await saveEntry("fpq", "2026-12-13", { s: [], extra: 1 })).ok).toBe(false);
+  });
+});
+
 describe("other tracker actions", () => {
   beforeEach(() => session());
 

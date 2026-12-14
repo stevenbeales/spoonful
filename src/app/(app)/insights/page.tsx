@@ -5,6 +5,7 @@ import { loadInsights } from "@/lib/insights";
 import { f1 } from "@/lib/trackers/defs";
 import { fmt, parseYmd } from "@/lib/dates";
 import { BarChart, LineChart } from "@/components/charts";
+import { CrisisSupport } from "@/components/trackers/bodies";
 
 export const metadata = { title: "Insights" };
 const num = (x: unknown) => (x === "" || x == null || isNaN(Number(x)) ? null : Number(x));
@@ -63,6 +64,35 @@ export default async function Insights() {
           <p className="mute sm-t">CFS/FM rating: <b>{i.rating ?? "not set"}</b></p>
         </section>
       </div>
+      <section className="card stackv" style={{ marginTop: 14 }}>
+        <h3 style={{ margin: 0 }}>Depression screener (PHQ-9)</h3>
+        {(() => {
+          const last = i.phq.find((p) => p.complete);
+          if (!last) return <p className="mute" style={{ margin: 0 }}>No completed screeners in the last 90 days. Many people take it every two weeks.</p>;
+          return (
+            <>
+              <div className="phq-score">
+                <span><small>Latest · {fmt(parseYmd(last.key), { month: "short", day: "numeric" })}</small><b>{last.score}<span className="mute"> / 27</span></b></span>
+                <span><small>Severity</small><b>{last.severity}</b></span>
+                {i.phq.filter((p) => p.complete).length > 1 ? <span><small>Previous</small><b>{i.phq.filter((p) => p.complete)[1].score}</b></span> : null}
+              </div>
+              {(last.item9 ?? 0) > 0 ? <CrisisSupport /> : null}
+            </>
+          );
+        })()}
+        <div><Link className="btn ghost sm" href="/track/phq">Take the screener</Link></div>
+      </section>
+      <section className="card stackv" style={{ marginTop: 14 }}>
+        <h3 style={{ margin: 0 }}>Participation (FPQ)</h3>
+        {i.fpq.length ? (
+          <div className="bars">
+            {([["Social life", i.fpq[0].social.score, i.fpq[1]?.social.score], ["Daily life", i.fpq[0].daily.score, i.fpq[1]?.daily.score], ...(i.fpq[0].work ? [["Work", i.fpq[0].work.score, i.fpq[1]?.work?.score]] : [])] as [string, number | null, number | null | undefined][]).map(([l, v, prev]) => (
+              <div className="bar" key={l}><span>{l}</span><i style={{ width: `${Math.max(v ?? 0, 2)}%` }} /><b>{v ?? "–"}</b>{prev != null && v != null && prev !== v ? <small className="mute" style={{ gridColumn: "2 / 4" }}>{v > prev ? "+" : ""}{v - prev} since {fmt(parseYmd(i.fpq[1].key), { month: "short", day: "numeric" })}</small> : null}</div>
+            ))}
+          </div>
+        ) : <p className="mute" style={{ margin: 0 }}>No completed questionnaires yet. Higher is better: 100 means no restriction.</p>}
+        <div><Link className="btn ghost sm" href="/track/fpq">Take the questionnaire</Link></div>
+      </section>
     </>
   );
 }

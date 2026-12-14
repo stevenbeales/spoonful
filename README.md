@@ -3,7 +3,8 @@
 A gentle social network and pacing tracker for people living with fibromyalgia.
 
 - **Social:** feed with gentle reactions ("Gentle hug", "Me too", "Sending spoons"), replies, content notes, audiences (everyone / followers / only me), groups, follows, blocks, direct messages with live updates, notifications, virtual meetups with RSVP, search, profiles, and a moderation queue with automated screening.
-- **Trackers (14):** daily check-in, pain & flare diary, food & vitals log, activity log, envelope log, symptom log, weekly schedule, daily mood chart, energy envelope, CFS/FM rating scale, targets, daily routines, relapse worksheet, special event worksheet. Most are adapted from forms in *The Patient's Guide to Chronic Fatigue Syndrome and Fibromyalgia* by Bruce Campbell (2006).
+- **Trackers (14) and screeners (2):** daily check-in, pain & flare diary, food & vitals log, activity log, envelope log, symptom log, weekly schedule, daily mood chart, energy envelope, CFS/FM rating scale, targets, daily routines, relapse worksheet, special event worksheet. Most are adapted from forms in *The Patient's Guide to Chronic Fatigue Syndrome and Fibromyalgia* by Bruce Campbell (2006).
+- **Screeners:** the PHQ-9 depression screener (with crisis support shown whenever question 9 is answered above "Not at all"; never shareable in posts) and the Fibromyalgia Participation Questionnaire (FPQ: social life, daily life and work scales, 0–100).
 - **Insights:** 30-day trends, flare triggers and a copyable 14-day appointment summary.
 - **SaaS:** Stripe subscriptions (Plus, Care Circle), optional paywall, scheduled email reminders and digests, data export and account deletion.
 

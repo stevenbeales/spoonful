@@ -4,12 +4,12 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { actions } from "../helpers/component-mocks";
 import { TrackerEditor } from "@/components/trackers/editor";
 import { TrackerBody } from "@/components/trackers/bodies";
-import { TRACKERS, type TrackerId } from "@/lib/trackers/defs";
+import { FPQ_ITEMS, PHQ9_ITEMS, TRACKERS, type TrackerId } from "@/lib/trackers/defs";
 
 const KEYS: Record<TrackerId, string> = {
   checkin: "2026-12-13", flare: "2026-12-13", food: "2026-12-13", activity: "2026-12-07", envelope: "2026-12-07",
   symptoms: "2026-12-07", weekly: "2026-12-07", mood: "2026-12-01", envprofile: "main", rating: "main",
-  targets: "abc12345", routines: "main", relapse: "main", special: "abc12345",
+  targets: "abc12345", routines: "main", relapse: "main", special: "abc12345", phq: "2026-12-13", fpq: "2026-12-13",
 };
 function show(id: TrackerId, initial = TRACKERS[id].init()) {
   return render(
@@ -180,5 +180,86 @@ describe("pacing plan", () => {
   it("weekly schedule has 21 slots", () => {
     show("weekly");
     expect(screen.getAllByRole("textbox")).toHaveLength(21);
+  });
+});
+
+describe("PHQ-9 screener", () => {
+  const answer = (q: number, label: string) =>
+    fireEvent.click(within(screen.getByRole("group", { name: new RegExp(`^${PHQ9_ITEMS[q].slice(0, 20)}`) })).getByRole("button", { name: label }));
+
+  it("scores as you answer and gives a severity once complete", async () => {
+    show("phq");
+    const result = screen.getByText("Your result").closest("aside")!;
+    expect(result).toHaveTextContent("0 of 9");
+    for (let i = 0; i < 8; i++) answer(i, "More than half the days");
+    expect(result).toHaveTextContent("16 / 27");
+    expect(result).toHaveTextContent("8 of 9");
+    answer(8, "Not at all");
+    expect(result).toHaveTextContent("Moderately severe");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await flush();
+    expect(lastSaved()).toEqual({ q: [2, 2, 2, 2, 2, 2, 2, 2, 0] });
+  });
+
+  it("shows crisis support as soon as question 9 is above 'Not at all'", () => {
+    show("phq");
+    answer(8, "Several days");
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("988");
+    expect(alert).toHaveTextContent("911");
+    expect(within(alert).getByRole("link", { name: "988" })).toHaveAttribute("href", "tel:988");
+    expect(screen.getByText("Your result").closest("aside")).toHaveTextContent("Please see the support information under question 9");
+    answer(8, "Several days"); // tapping again clears the answer
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("asks the difficulty question only when a problem was checked", async () => {
+    show("phq");
+    expect(screen.queryByText(/how difficult have these problems made it/)).toBeNull();
+    answer(1, "Several days");
+    fireEvent.click(screen.getByRole("button", { name: "Very difficult" }));
+    await flush();
+    expect(lastSaved()).toMatchObject({ diff: "Very difficult" });
+  });
+
+  it("credits the authors and says it isn't a diagnosis", () => {
+    show("phq");
+    expect(screen.getByText(/not a diagnosis/)).toBeInTheDocument();
+    expect(screen.getByText(/No permission required to reproduce/)).toBeInTheDocument();
+  });
+});
+
+describe("FPQ questionnaire", () => {
+  const group = (id: string) => screen.getAllByRole("group").find((g) => g.getAttribute("aria-labelledby") === id)!;
+  const pick = (id: string, label: string) => fireEvent.click(within(group(id)).getByRole("button", { name: label }));
+
+  it("scores social and daily life separately as you answer", async () => {
+    show("fpq");
+    const scores = screen.getByText("Your scores").closest("aside")!;
+    expect(scores).toHaveTextContent("0 of 11");
+    FPQ_ITEMS.forEach(([, k], i) => pick(`fpq-s${i}`, k === "S" ? "Moderate difficulty" : "No difficulty"));
+    expect(scores).toHaveTextContent("Social life50 / 100");
+    expect(scores).toHaveTextContent("Daily life100 / 100");
+    await flush();
+    expect((lastSaved().s as number[]).slice(0, 3)).toEqual([1, 1, 3]);
+  });
+
+  it("asks the work questions only for people who work or study", async () => {
+    show("fpq");
+    expect(screen.queryByText(/difficulty at work/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+    expect(screen.getByText(/difficulty at work/)).toBeInTheDocument();
+    for (let i = 0; i < 5; i++) pick(`fpq-w${i}`, "Severe difficulty");
+    expect(screen.getByText("Your scores").closest("aside")).toHaveTextContent("Work25 / 100");
+    fireEvent.click(screen.getByRole("button", { name: "No" }));
+    expect(screen.queryByText(/difficulty at work/)).toBeNull();
+    await flush();
+    expect(lastSaved()).toMatchObject({ work: "No", w: [4, 4, 4, 4, 4] });
+  });
+
+  it("credits the authors and the translation", () => {
+    show("fpq");
+    expect(screen.getByText(/Farin E, Ullrich A, Hauer J/)).toBeInTheDocument();
+    expect(screen.getByText(/Turkish validation form/)).toBeInTheDocument();
   });
 });

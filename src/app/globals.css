@@ -143,3 +143,7 @@ details.cms{display:grid;gap:8px}
 .app.big{font-size:19px}
 .rowi{display:flex;gap:10px;align-items:center;padding:6px 0}
 dialog.mf:not([open]){display:none}
+ol.phq{margin:0;padding-left:22px;display:grid;gap:16px}ol.phq li p{margin:0 0 6px;font-weight:600}
+.phq-score{display:flex;gap:24px;flex-wrap:wrap}.phq-score span{display:grid}.phq-score small{color:var(--mute)}.phq-score b{font-size:26px}
+.crisis{margin-top:12px;background:var(--hi);border:2px solid var(--acc);border-radius:14px;padding:14px 16px;display:grid;gap:6px}
+.crisis h3{margin:0}.crisis p{margin:0}.crisis a{color:var(--acc-ink);font-weight:700}
